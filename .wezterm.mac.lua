@@ -3,6 +3,9 @@
 local wezterm = require 'wezterm'
 local config = wezterm.config_builder()
 
+-- Use the agent process running in macOS rather than launching new agents in every pane
+config.mux_enable_ssh_agent = false
+
 config.hide_tab_bar_if_only_one_tab = true
 
 local function scheme_for_appearance(appearance)
