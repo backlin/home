@@ -206,6 +206,7 @@ ct() { # Clone + Take
 mv.() {
   local new="${1:?new name required}"
   local old="${PWD:t}"
+  [[ -e "../$new" ]] && { echo "../$new already exists" >&2; return 1; }
   cd .. && mv "$old" "$new" && cd "$new"
 }
 rm.() {
