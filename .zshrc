@@ -177,7 +177,9 @@ wtn() {
     local root
     root="$(_wt_root)" || return
     local dir="$root/.worktree/$new"
-    git worktree add -b "$new" "$dir" HEAD && cd "$dir" && [[ -d "$root/.venv" ]] && cp -r "$root/.venv" . && wtln "$new"
+    git worktree add -b "$new" "$dir" HEAD && cd "$dir" || return
+    wtln "$new"
+    if [[ -f pyproject.toml ]]; then uv sync --all-extras; fi
 }
 
 wte() {
@@ -185,7 +187,9 @@ wte() {
     local root
     root="$(_wt_root)" || return
     local dir="$root/.worktree/$existing"
-    git worktree add "$dir" "$existing" && cd "$dir" && [[ -d "$root/.venv" ]] && cp -r "$root/.venv" . && wtln "$existing"
+    git worktree add "$dir" "$existing" && cd "$dir" || return
+    wtln "$existing"
+    if [[ -f pyproject.toml ]]; then uv sync --all-extras; fi
 }
 
 wtrm() {
@@ -297,14 +301,19 @@ zstat -A _zshrc_mtime +mtime ~/.zshrc
 _zshrc_autoreload() {
   local m
   zstat -A m +mtime ~/.zshrc 2>/dev/null || return
-  [[ $m != $_zshrc_mtime ]] && echo "backlin/dotfiles: Auto-reloading ~/.zshrc" && source ~/.zshrc
+  [[ $m == $_zshrc_mtime ]] && return
+  # Record mtime before sourcing so a failed/interrupted reload isn't retried at every prompt
+  _zshrc_mtime=$m
+  echo "backlin/dotfiles: Auto-reloading ~/.zshrc"
+  source ~/.zshrc
 }
 autoload -Uz add-zsh-hook
 add-zsh-hook precmd _zshrc_autoreload
 
 # Rename zellij tab to "dir: running-app" (dir basename + optional command). Run manually: `zjt` or `zjt <name>`
 if [[ -n "$ZELLIJ" ]]; then
-  zjt() { zellij action rename-tab "$(basename "$PWD")${1:+: $1}"; }
+  # Backgrounded: `zellij action` can hang (e.g. cwd renamed/trashed) and would block the prompt
+  zjt() { zellij action rename-tab "$(basename "$PWD")${1:+: $1}" </dev/null &>/dev/null &! }
   alias zjp='zellij action rename-pane '
 
   zjt
