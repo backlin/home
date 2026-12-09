@@ -172,6 +172,15 @@ wtlnrm() {
     rm -f "$HOME/worktree/${root:t}-${branch}"
 }
 
+# Remove broken symlinks in ~/worktree
+wtln-prune() {
+    local link
+    for link in "$HOME"/worktree/*(N-@); do
+        echo "removing ${link:t}"
+        rm -f "$link"
+    done
+}
+
 wtn() {
     local new="${1:?new branch name required}"
     local root
@@ -200,7 +209,18 @@ wtrm() {
     git worktree remove "$root/.worktree/$existing"
 }
 
-alias wtls="git worktree list"
+wtls() {
+  git for-each-ref refs/heads \
+    --format='%(if:equals=[gone])%(upstream:track)%(then)GONE%(else)LIVE%(end)%09%(refname:short)%09%(worktreepath)' |
+    awk -F'\t' '$3 && !seen[$0]++'
+}
+
+wt-prune() {
+  local branch
+  wtls | awk -F'\t' '$1=="GONE" {print $2}' | while read -r branch; do
+    wtrm "$branch"
+  done
+}
 
 ct() { # Clone + Take
   local base="${1:?base URL required}"
